@@ -40,7 +40,7 @@
         {% for grp in rollups %}
           <details class="folder-row">
             <summary>
-              {% set full_rel = (progress.target_subfolder + '/' if progress.target_subfolder and progress.target_subfolder != 'All Media' else '') + grp.parent_folder %}
+              {% set full_rel = grp.parent_folder %}
               <span class="folder-title">
                 {{ grp.parent_folder }}
                 {% if full_rel in copied_paths %}<span class="badge state-complete" style="margin-left:0.4rem;">Copied to AVE</span>{% endif %}
