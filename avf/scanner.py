@@ -29,17 +29,10 @@ class LibraryScanner:
     def list_top_folders(self) -> list[str]:
         if not self.media_root.is_dir():
             return []
-        folders: list[str] = []
-        for entry in self.media_root.iterdir():
-            if not entry.is_dir() or entry.name.startswith(".") or entry.name in IGNORED_DIRS:
-                continue
-            folders.append(entry.name)
-            try:
-                for sub in entry.iterdir():
-                    if sub.is_dir() and not sub.name.startswith(".") and sub.name not in IGNORED_DIRS:
-                        folders.append(f"{entry.name}/{sub.name}")
-            except OSError:
-                continue
+        folders = [
+            entry.name for entry in self.media_root.iterdir()
+            if entry.is_dir() and not entry.name.startswith(".") and entry.name not in IGNORED_DIRS
+        ]
         folders.sort(key=lambda s: s.lower())
         return folders
 
