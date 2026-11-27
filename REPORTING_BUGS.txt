@@ -1,0 +1,14 @@
+AVF — How to Report Bugs & Gather Logs
+===============================================================================
+
+Thank you for testing AVF! If you encounter an issue, please export the recent
+container logs and share them on GitHub.
+
+1. EXPORT CONTAINER LOGS
+   mkdir -p ~/backups/avf
+   podman logs --tail 200 avf > ~/backups/avf/avf-bug-report.txt 2>&1
+
+   (Replace `podman` with `docker` if running Docker.)
+
+2. OPEN A GITHUB ISSUE
+   https://github.com

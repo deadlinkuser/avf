@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AVF — Sign In</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+    .box { background: #1e293b; padding: 2rem; border-radius: 10px; width: 320px; border: 1px solid #334155; }
+    h2 { margin-top: 0; color: #38bdf8; }
+    label { display: block; margin-top: 0.9rem; font-size: 0.9rem; color: #94a3b8; }
+    input { width: 100%; padding: 0.55rem; margin-top: 0.3rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
+    button { width: 100%; margin-top: 1.2rem; padding: 0.65rem; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .err { color: #f87171; font-size: 0.85rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <form class="box" method="post" action="/login">
+    <h2>AVF Sign In</h2>
+    {% if err %}<div class="err">{{ err }}</div>{% endif %}
+    <label>Username <input type="text" name="username" required autofocus></label>
+    <label>Password <input type="password" name="password" required></label>
+    <button type="submit">Sign In</button>
+  </form>
+</body>
+</html>
