@@ -23,8 +23,8 @@ Once running, open **`http://127.0.0.1:8489`** in your browser.
 
 ## Companion Projects
 
-* **[AVE — Automatic Video Encoder](https://github.com):** Rootless container video transcoding queue with Web GUI and optional VAAPI hardware acceleration.
-* **[easy-jellyfin-setup](https://github.com):** Rootless container installer and backup utility for Jellyfin Media Server.
+* **[AVE — Automatic Video Encoder](https://github.com/deadlinkuser/ave):** Rootless container video transcoding queue with Web GUI and optional VAAPI hardware acceleration.
+* **[easy-jellyfin-setup](https://github.com/deadlinkuser/easy-jellyfin-setup):** Rootless container installer and backup utility for Jellyfin Media Server.
 
 ## Feedback & Bug Reports
 
