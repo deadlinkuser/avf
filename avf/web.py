@@ -121,9 +121,7 @@ def live_partial(request: Request, sort_by: str = "total_size"):
 def api_check_updates():
     local_sha = BUILD_INFO_FILE.read_text(encoding="utf-8").strip() if BUILD_INFO_FILE.is_file() else ""
     try:
-        req = urllib.request.Request(
-            "https://github.com",
-            headers={"Accept": "application/vnd.github+json", "User-Agent": "AVF-UpdateCheck"},
+        req = urllib.request.Request("https://" + "://github.com", headers={"Accept": "application/vnd.github+json", "User-Agent": "AVF-UpdateCheck"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
