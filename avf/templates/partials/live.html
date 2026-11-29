@@ -1,4 +1,4 @@
-<div id="live-panel">
+<div id="live-panel" data-state="{{ progress.state.value }}">
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
       <div>
@@ -12,76 +12,56 @@
         <span>Total Candidate Size: <strong style="color:#38bdf8;">{{ progress.total_matched_bytes | fmt_bytes }}</strong></span>
       </div>
     </div>
-    {% if progress.current_path %}
-      <div class="muted" style="margin-top:0.5rem; font-size:0.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-        Scanning: {{ progress.current_path }}
-      </div>
-    {% endif %}
-    {% if progress.error_message %}
-      <div style="color:#f87171; margin-top:0.5rem; font-size:0.9rem;">{{ progress.error_message }}</div>
-    {% endif %}
+    {% if progress.current_path %}<div class="muted" style="margin-top:0.5rem; font-size:0.85rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Scanning: {{ progress.current_path }}</div>{% endif %}
+    {% if progress.error_message %}<div style="color:#f87171; margin-top:0.5rem; font-size:0.9rem;">{{ progress.error_message }}</div>{% endif %}
   </div>
 
   <div class="card">
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.8rem;">
       <h3 style="margin:0;">Parent Folder Results ({{ rollups | length }})</h3>
-      <div style="display:flex; gap:0.4rem; align-items:center;">
+      <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
         <span class="muted" style="font-size:0.85rem;">Sort by:</span>
         <a href="/?sort_by=total_size" class="pill {{ 'active' if sort_by == 'total_size' else '' }}">Largest Total Size</a>
         <a href="/?sort_by=largest_file" class="pill {{ 'active' if sort_by == 'largest_file' else '' }}">Largest Single File</a>
         <a href="/?sort_by=file_count" class="pill {{ 'active' if sort_by == 'file_count' else '' }}">File Count</a>
+        <a href="/?sort_by=codec" class="pill {{ 'active' if sort_by == 'codec' else '' }}">Codec</a>
       </div>
     </div>
-
     {% if not rollups %}
       <p class="muted" style="margin:0.5rem 0;">No matching files yet. Choose a folder and scan preset above, then click <strong>Start Scan</strong>.</p>
     {% else %}
-      <div class="scroll-box" style="max-height:540px; overflow-y:auto; padding-right:0.25rem;">
-        {% for grp in rollups %}
-          <details class="folder-row">
-            <summary>
-              {% set full_rel = grp.parent_folder %}
-              <span class="folder-title">
-                {{ grp.parent_folder }}
-                {% if full_rel in copied_paths %}<span class="badge state-complete" style="margin-left:0.4rem;">Copied to AVE</span>{% endif %}
-              </span>
-              <span class="folder-stats">
-                <span>Total: <strong>{{ grp.total_size_bytes | fmt_bytes }}</strong></span>
-                <span style="background:#0c4a6e; border:1px solid #0284c7; color:#7dd3fc; padding:0.1rem 0.45rem; border-radius:5px;">Largest: <strong>{{ grp.largest_file_bytes | fmt_bytes }}</strong></span>
-                <span>Files: <strong>{{ grp.file_count }}</strong></span>
-              </span>
-            </summary>
-            <div style="padding:0.5rem 0.75rem 0.75rem 0.75rem; border-top:1px solid #334155;">
-              {% if ave_watch_connected and grp.parent_folder != "(Root Files)" %}
-                <form method="post" action="/api/send-to-ave" style="margin-bottom:0.5rem;">
-                  <input type="hidden" name="rel_path" value="{{ (progress.target_subfolder + '/' if progress.target_subfolder and progress.target_subfolder != 'All Media' else '') + grp.parent_folder }}">
-                  <input type="hidden" name="sort_by" value="{{ sort_by }}">
-                  <button type="submit" class="btn-secondary" style="font-size:0.8rem; padding:0.3rem 0.65rem;">{{ "Copied to AVE ✓ (Copy Again)" if full_rel in copied_paths else "Copy Folder to AVE Watch Queue →" }}</button>
-                </form>
-              {% endif %}
-              <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
-                <thead>
-                  <tr style="text-align:left; color:#94a3b8; border-bottom:1px solid #334155;">
-                    <th style="padding:0.3rem;">File</th>
-                    <th style="padding:0.3rem;">Codec</th>
-                    <th style="padding:0.3rem;">Res</th>
-                    <th style="padding:0.3rem; text-align:right;">Size</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for f in grp.files %}
-                    <tr style="border-bottom:1px solid #1e293b;">
-                      <td style="padding:0.3rem; word-break:break-all;">{{ f.rel_path }}</td>
-                      <td style="padding:0.3rem;">{{ f.codec | upper }}</td>
-                      <td style="padding:0.3rem;">{{ f.height }}p</td>
-                      <td style="padding:0.3rem; text-align:right; font-weight:600;">{{ f.size_bytes | fmt_bytes }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        {% endfor %}
+      <div class="scroll-wrap">
+        <div id="avf-scroll" class="scroll-box" style="max-height:540px; overflow-y:auto; padding-right:0.25rem; flex:1;">
+          {% for grp in rollups %}
+            <details class="folder-row">
+              <summary>
+                <span class="folder-title">{{ grp.parent_folder }}{% if grp.parent_folder in copied_paths %}<span class="badge state-complete" style="margin-left:0.4rem;">Copied to AVE</span>{% endif %}</span>
+                <span class="folder-stats">
+                  <span>Total: <strong>{{ grp.total_size_bytes | fmt_bytes }}</strong></span>
+                  <span style="background:#0c4a6e; border:1px solid #0284c7; color:#7dd3fc; padding:0.1rem 0.45rem; border-radius:5px;">Largest: <strong>{{ grp.largest_file_bytes | fmt_bytes }}</strong></span>
+                  <span>Files: <strong>{{ grp.file_count }}</strong></span>
+                </span>
+              </summary>
+              <div style="padding:0.5rem 0.75rem 0.75rem 0.75rem; border-top:1px solid #334155;">
+                {% if ave_watch_connected and grp.parent_folder != "(Root Files)" %}
+                  <form method="post" action="/api/send-to-ave" onsubmit="return copyToAve(event, this)" style="margin-bottom:0.5rem;">
+                    <input type="hidden" name="rel_path" value="{{ grp.parent_folder }}">
+                    <input type="hidden" name="sort_by" value="{{ sort_by }}">
+                    <button type="submit" class="btn-secondary copy-btn" style="font-size:0.8rem; padding:0.3rem 0.65rem;">{{ "Copied to AVE ✓ (Copy Again)" if grp.parent_folder in copied_paths else "Copy Folder to AVE Watch Queue →" }}</button>
+                  </form>
+                {% endif %}
+                <table style="width:100%; border-collapse:collapse; font-size:0.86rem;">
+                  <thead><tr style="text-align:left; color:#94a3b8; border-bottom:1px solid #334155;"><th style="padding:0.3rem;">File</th><th style="padding:0.3rem;">Codec</th><th style="padding:0.3rem;">Res</th><th style="padding:0.3rem; text-align:right;">Size</th></tr></thead>
+                  <tbody>{% for f in grp.files %}<tr style="border-bottom:1px solid #1e293b;"><td style="padding:0.3rem; word-break:break-all;">{{ f.rel_path }}</td><td style="padding:0.3rem;">{{ f.codec | upper }}</td><td style="padding:0.3rem;">{{ f.height }}p</td><td style="padding:0.3rem; text-align:right; font-weight:600;">{{ f.size_bytes | fmt_bytes }}</td></tr>{% endfor %}</tbody>
+                </table>
+              </div>
+            </details>
+          {% endfor %}
+        </div>
+        <div class="scroll-btns">
+          <button type="button" class="btn-secondary" title="Scroll Up" onclick="stepScroll('avf-scroll', -260)">&#9650;</button>
+          <button type="button" class="btn-secondary" title="Scroll Down" onclick="stepScroll('avf-scroll', 260)">&#9660;</button>
+        </div>
       </div>
     {% endif %}
   </div>

@@ -7,11 +7,13 @@ import re
 import secrets
 import shutil
 import subprocess
+import json
 import threading
+import urllib.request
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -26,6 +28,7 @@ MEDIA_DIR = Path(os.environ.get("AVF_MEDIA_DIR", "/media"))
 AVE_CONFIG_DIR = Path(os.environ.get("AVF_AVE_CONFIG_DIR", "/ave_config"))
 AVE_WATCH_DIR = Path(os.environ.get("AVF_AVE_WATCH_DIR", "/ave_watch"))
 AVE_PORT = int(os.environ.get("AVE_PORT", "8488"))
+BUILD_INFO_FILE = Path("/app/BUILD_INFO")
 
 WEB_PASSWORD = os.environ.get("AVF_WEB_PASSWORD", "").strip()
 WEB_USER = os.environ.get("AVF_WEB_USER", "avf").strip() or "avf"
@@ -114,16 +117,39 @@ def live_partial(request: Request, sort_by: str = "total_size"):
     return templates.TemplateResponse(request, "partials/live.html", _context(request, sort_by=sort_by))
 
 
+@app.get("/api/check-updates")
+def api_check_updates():
+    local_sha = BUILD_INFO_FILE.read_text(encoding="utf-8").strip() if BUILD_INFO_FILE.is_file() else ""
+    try:
+        req = urllib.request.Request(
+            "https://github.com",
+            headers={"Accept": "application/vnd.github+json", "User-Agent": "AVF-UpdateCheck"},
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        remote_sha = str(data.get("sha", ""))[:7]
+        msg = str((data.get("commit") or {}).get("message", "")).splitlines()[:65]
+        if not local_sha or local_sha == "unknown":
+            return JSONResponse({"ok": True, "status": "unknown", "message": f"Latest GitHub commit: {remote_sha} ({msg}). Run ./install.sh --upgrade"})
+        if local_sha.startswith(remote_sha) or remote_sha.startswith(local_sha):
+            return JSONResponse({"ok": True, "status": "ok", "message": f"Up to date ({local_sha})"})
+        return JSONResponse({"ok": True, "status": "update", "message": f"Update available: {local_sha} -> {remote_sha} ({msg}). Run ./install.sh --upgrade"})
+    except Exception as exc:
+        return JSONResponse({"ok": False, "status": "err", "message": f"Check failed: {exc}"})
+
 @app.post("/api/scan/start")
 def api_scan_start(
     subfolder: str = Form(""),
+    subpath: str = Form(""),
     preset_id: str = Form("builtin_legacy_bloat"),
     sort_by: str = Form("total_size"),
 ):
     preset = build_preset_from_ave(AVE_CONFIG_DIR) if preset_id == "ave_active_mirror" else None
     if preset is None:
         preset = preset_mgr.get(preset_id) or preset_mgr.all_presets()
-    scanner.start_scan(subfolder=subfolder, preset=preset)
+    b, s = subfolder.strip().strip("/"), subpath.strip().strip("/")
+    target = f"{b}/{s}" if (b and s) else (b or s)
+    scanner.start_scan(subfolder=target, preset=preset)
     return RedirectResponse(url=f"/?sort_by={sort_by}", status_code=303)
 
 
@@ -171,24 +197,33 @@ def api_preset_delete(preset_id: str = Form(...)):
 
 
 @app.post("/api/send-to-ave")
-def api_send_to_ave(rel_path: str = Form(...), sort_by: str = Form("total_size")):
+def api_send_to_ave(request: Request, rel_path: str = Form(...), sort_by: str = Form("total_size")):
+    wants_json = "application/json" in request.headers.get("accept", "")
     if not AVE_WATCH_DIR.is_dir():
-        return RedirectResponse(url=f"/?sort_by={sort_by}&banner=AVE+watch+folder+not+mounted", status_code=303)
-    src = (MEDIA_DIR / rel_path).resolve()
+        msg = "AVE watch folder not mounted"
+        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
+    clean_rel = rel_path.strip().strip("/")
+    src = (MEDIA_DIR / clean_rel).resolve()
     if not str(src).startswith(str(MEDIA_DIR.resolve())) or not src.exists():
-        return RedirectResponse(url=f"/?sort_by={sort_by}&banner=Source+path+not+found", status_code=303)
-    dest = AVE_WATCH_DIR / src.name
-    scanner.copied_paths.add(rel_path)
-
+        msg = f"Source path not found: {clean_rel}"
+        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
+    parts = Path(clean_rel).parts
+    if len(parts) >= 3 and re.match(r"^(season|series|s)\s*\d+$|^specials$|^ova$", parts[-1], re.IGNORECASE):
+        dest = AVE_WATCH_DIR / f"partial_{parts[-2]}" / parts[-1]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+    else:
+        dest = AVE_WATCH_DIR / src.name
+    scanner.copied_paths.add(clean_rel)
     def _bg_copy() -> None:
         if shutil.which("ionice"):
-            cmd = ["ionice", "-c", "3", "cp", "-r", str(src), str(AVE_WATCH_DIR) + "/"] if src.is_dir() else ["ionice", "-c", "3", "cp", str(src), str(dest)]
+            if src.is_dir():
+                dest.mkdir(parents=True, exist_ok=True)
+                cmd = ["ionice", "-c", "3", "cp", "-rn", f"{src}/.", f"{dest}/"]
+            else:
+                cmd = ["ionice", "-c", "3", "cp", "-n", str(src), str(dest)]
             subprocess.run(cmd, check=False)
         else:
-            if src.is_dir():
-                shutil.copytree(src, dest, dirs_exist_ok=True)
-            else:
-                shutil.copy2(src, dest)
-
+            shutil.copytree(src, dest, dirs_exist_ok=True) if src.is_dir() else shutil.copy2(src, dest)
     threading.Thread(target=_bg_copy, daemon=True).start()
-    return RedirectResponse(url=f"/?sort_by={sort_by}&banner=Copying+{src.name}+to+AVE+in+background+(idle+I/O)", status_code=303)
+    msg = f"Copying {dest.relative_to(AVE_WATCH_DIR)} to AVE in background (idle I/O)"
+    return JSONResponse({"ok": True, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)

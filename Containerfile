@@ -15,7 +15,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY avf/ ./avf/
+ARG GIT_SHA=unknown
 COPY entrypoint.py .
+RUN echo "$GIT_SHA" > /app/BUILD_INFO
 
 RUN mkdir -p /data/config
 

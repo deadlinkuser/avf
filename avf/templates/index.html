@@ -31,155 +31,98 @@
     .folder-stats { display: flex; gap: 1rem; font-size: 0.85rem; color: #cbd5e1; }
     .check-grid { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 0.35rem; }
     .check-grid label { flex-direction: row; align-items: center; gap: 0.3rem; background: #0f172a; padding: 0.3rem 0.55rem; border-radius: 6px; border: 1px solid #334155; }
+    .scroll-wrap { display: flex; gap: 0.4rem; align-items: stretch; }
+    .scroll-btns { display: flex; flex-direction: column; justify-content: space-between; gap: 0.4rem; }
+    .scroll-btns button { padding: 0.45rem 0.55rem; flex: 1; justify-content: center; }
+    body.sb-wide .scroll-box { scrollbar-width: auto; }
+    body.sb-wide .scroll-box::-webkit-scrollbar { width: 16px; }
+    body.sb-wide .scroll-box::-webkit-scrollbar-thumb { background: #475569; border-radius: 6px; border: 2px solid #0f172a; }
+    body.sb-thin .scroll-box { scrollbar-width: thin; }
   </style>
 </head>
-<body>
+<body class="sb-wide">
   <div class="container">
     <header>
-      <div>
-        <h1>AVF <span class="muted" style="font-size:0.9rem; font-weight:400;">Automatic Video Finder v{{ version }}</span></h1>
-      </div>
-      <div style="display:flex; gap:0.5rem; align-items:center;">
+      <div><h1>AVF <span class="muted" style="font-size:0.9rem; font-weight:400;">Automatic Video Finder v{{ version }}</span></h1></div>
+      <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+        <button type="button" id="sb-toggle" class="btn-secondary" onclick="toggleScrollbar()">Scrollbar: Wide</button>
+        <button type="button" class="btn-secondary" onclick="checkUpdates()">Check for Updates</button>
         <a id="open-ave-btn" href="http://127.0.0.1:{{ ave_port }}" target="_blank" class="btn-link btn-secondary">Open AVE Encoder &#8599;</a>
-        {% if auth_enabled %}
-          <form method="post" action="/logout" style="margin:0;"><button type="submit" class="btn-secondary">Lock</button></form>
-        {% endif %}
+        {% if auth_enabled %}<form method="post" action="/logout" style="margin:0;"><button type="submit" class="btn-secondary">Lock</button></form>{% endif %}
       </div>
     </header>
-
-    {% if banner %}
-      <div class="card" style="border-color:#0284c7; background:#0c4a6e;">{{ banner }}</div>
-    {% endif %}
-
+    <div id="live-banner" class="card" style="border-color:#0284c7; background:#0c4a6e; {{ '' if banner else 'display:none;' }}">{{ banner }}</div>
     <div class="card">
-      <form method="post" action="/api/scan/start" class="row">
+      <form id="scan-toggle-form" method="post" action="{{ '/api/scan/stop' if progress.state.value == 'SCANNING' else '/api/scan/start' }}" class="row">
         <input type="hidden" name="sort_by" value="{{ sort_by }}">
-        <label style="min-width:200px;">
-          Library Folder
+        <label style="min-width:185px;">Library Folder
           <select name="subfolder">
             <option value="" {{ 'selected' if progress.target_subfolder == 'All Media' else '' }}>All Mounted Folders</option>
-            {% for f in top_folders %}
-              <option value="{{ f }}" {{ 'selected' if progress.target_subfolder == f else '' }}>{{ f }}</option>
-            {% endfor %}
+            {% for f in top_folders %}<option value="{{ f }}" {{ 'selected' if progress.target_subfolder == f or progress.target_subfolder.startswith(f + '/') else '' }}>{{ f }}</option>{% endfor %}
           </select>
         </label>
-
-        <label style="min-width:260px;">
-          Scan Preset
-          <select name="preset_id">
-            {% for p in presets %}
-              <option value="{{ p.id }}" {{ 'selected' if progress.preset_name == p.name else '' }}>
-                {{ p.name }} ({{ p.min_size_mb }} MB+)
-              </option>
-            {% endfor %}
-          </select>
+        <label style="min-width:175px;">Subfolder Path (optional)<input type="text" name="subpath" placeholder="e.g., Action or 2024"></label>
+        <label style="min-width:240px;">Scan Preset
+          <select name="preset_id">{% for p in presets %}<option value="{{ p.id }}" {{ 'selected' if progress.preset_name == p.name else '' }}>{{ p.name }} ({{ p.min_size_mb }} MB+)</option>{% endfor %}</select>
         </label>
-
-        <button type="submit">Start Scan</button>
+        <button id="scan-toggle-btn" type="submit" class="{{ 'btn-danger' if progress.state.value == 'SCANNING' else '' }}">{{ 'Stop Scan' if progress.state.value == 'SCANNING' else 'Start Scan' }}</button>
       </form>
-
       <div style="display:flex; gap:0.5rem; margin-top:0.75rem; flex-wrap:wrap;">
-        <form method="post" action="/api/scan/stop" style="margin:0;">
-          <input type="hidden" name="sort_by" value="{{ sort_by }}">
-          <button type="submit" class="btn-danger">Stop Scan</button>
-        </form>
-        <form method="post" action="/api/scan/clear" style="margin:0;">
-          <input type="hidden" name="sort_by" value="{{ sort_by }}">
-          <button type="submit" class="btn-secondary">Clear / Reset Results</button>
-        </form>
+        <form method="post" action="/api/scan/clear" style="margin:0;"><input type="hidden" name="sort_by" value="{{ sort_by }}"><button type="submit" class="btn-secondary">Clear / Reset Results</button></form>
       </div>
     </div>
-
     <details class="card">
       <summary style="cursor:pointer; font-weight:600; color:#38bdf8;">Create / Manage Custom Scan Presets</summary>
       <form method="post" action="/api/presets/create" style="margin-top:0.9rem;">
         <div class="row">
           <label style="min-width:220px;">Preset Name <input type="text" name="name" placeholder="e.g., Old AVI & H264 > 1GB" required></label>
           <label>Min File Size (MB) <input type="number" name="min_size_mb" value="500" min="0"></label>
-          <label>Min Height
-            <select name="min_height">
-              <option value="0">Any Resolution</option>
-              <option value="720">720p+</option>
-              <option value="1080">1080p+</option>
-              <option value="2160">4K (2160p+)</option>
-            </select>
-          </label>
+          <label>Min Height <select name="min_height"><option value="0">Any Resolution</option><option value="720">720p+</option><option value="1080">1080p+</option><option value="2160">4K (2160p+)</option></select></label>
         </div>
-
-        <div style="margin-top:0.75rem;">
-          <span style="font-size:0.85rem; color:#cbd5e1;">Containers to Match:</span>
-          <div class="check-grid">
-            {% for ext in [".mkv", ".mp4", ".avi", ".ts", ".m2ts", ".mov", ".webm", ".wmv"] %}
-              <label><input type="checkbox" name="containers" value="{{ ext }}" checked> {{ ext }}</label>
-            {% endfor %}
-          </div>
+        <div style="margin-top:0.75rem;"><span style="font-size:0.85rem; color:#cbd5e1;">Containers to Match:</span>
+          <div class="check-grid">{% for ext in [".mkv", ".mp4", ".avi", ".ts", ".m2ts", ".mov", ".webm", ".wmv"] %}<label><input type="checkbox" name="containers" value="{{ ext }}" checked> {{ ext }}</label>{% endfor %}</div>
         </div>
-
-        <div style="margin-top:0.75rem;">
-          <span style="font-size:0.85rem; color:#cbd5e1;">Video Codecs to Flag (leave all unchecked for any codec):</span>
-          <div class="check-grid">
-            {% for c in ["h264", "mpeg2video", "vc1", "vp9", "mpeg4", "msmpeg4v3", "hevc", "av1"] %}
-              <label><input type="checkbox" name="target_codecs" value="{{ c }}" {{ 'checked' if c in ["h264", "mpeg2video", "vc1", "vp9", "msmpeg4v3"] else '' }}> {{ c | upper }}</label>
-            {% endfor %}
-          </div>
+        <div style="margin-top:0.75rem;"><span style="font-size:0.85rem; color:#cbd5e1;">Video Codecs to Flag (leave all unchecked for any codec):</span>
+          <div class="check-grid">{% for c in ["h264", "mpeg2video", "vc1", "vp9", "mpeg4", "msmpeg4v3", "hevc", "av1"] %}<label><input type="checkbox" name="target_codecs" value="{{ c }}" {{ 'checked' if c in ["h264", "mpeg2video", "vc1", "vp9", "msmpeg4v3"] else '' }}> {{ c | upper }}</label>{% endfor %}</div>
         </div>
-
         <button type="submit" style="margin-top:0.9rem;">Save Scan Preset</button>
       </form>
-
       {% set custom_list = presets | selectattr("is_builtin", "equalto", false) | list %}
-      {% if custom_list %}
-        <div style="margin-top:1rem; border-top:1px solid #334155; padding-top:0.75rem;">
-          <strong style="font-size:0.9rem;">Saved Custom Presets:</strong>
-          {% for cp in custom_list %}
-            <form method="post" action="/api/presets/delete" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;">
-              <span>{{ cp.name }} ({{ cp.min_size_mb }} MB+)</span>
-              <input type="hidden" name="preset_id" value="{{ cp.id }}">
-              <button type="submit" class="btn-danger" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button>
-            </form>
-          {% endfor %}
-        </div>
-      {% endif %}
+      {% if custom_list %}<div style="margin-top:1rem; border-top:1px solid #334155; padding-top:0.75rem;"><strong style="font-size:0.9rem;">Saved Custom Presets:</strong>{% for cp in custom_list %}<form method="post" action="/api/presets/delete" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;"><span>{{ cp.name }} ({{ cp.min_size_mb }} MB+)</span><input type="hidden" name="preset_id" value="{{ cp.id }}"><button type="submit" class="btn-danger" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button></form>{% endfor %}</div>{% endif %}
     </details>
-
     {% include "partials/live.html" %}
   </div>
-
   <script>
     const aveBtn = document.getElementById("open-ave-btn");
-    if (aveBtn) {
-      aveBtn.href = `${window.location.protocol}//${window.location.hostname}:{{ ave_port }}`;
-    }
-
+    if (aveBtn) aveBtn.href = `${window.location.protocol}//${window.location.hostname}:{{ ave_port }}`;
+    function showBanner(msg) { const b = document.getElementById("live-banner"); if (b) { b.textContent = msg; b.style.display = "block"; } }
+    function stepScroll(id, delta) { const el = document.getElementById(id); if (el) el.scrollBy({ top: delta, behavior: "smooth" }); }
+    function applyScrollbarPref(mode) { document.body.className = mode === "thin" ? "sb-thin" : "sb-wide"; const btn = document.getElementById("sb-toggle"); if (btn) btn.textContent = mode === "thin" ? "Scrollbar: Thin" : "Scrollbar: Wide"; }
+    function toggleScrollbar() { const next = localStorage.getItem("avf_sb") === "thin" ? "wide" : "thin"; localStorage.setItem("avf_sb", next); applyScrollbarPref(next); }
+    applyScrollbarPref(localStorage.getItem("avf_sb") || "wide");
+    async function checkUpdates() { showBanner("Checking GitHub for AVF updates..."); try { const r = await fetch("/api/check-updates"); const d = await r.json(); showBanner(d.message || "Done"); } catch (e) { showBanner("Update check failed"); } }
+    async function copyToAve(ev, form) { ev.preventDefault(); const btn = form.querySelector(".copy-btn"); if (btn) btn.textContent = "Queueing..."; try { const r = await fetch("/api/send-to-ave", { method: "POST", body: new FormData(form), headers: { "Accept": "application/json" } }); const d = await r.json(); if (btn) btn.textContent = d.ok ? "Copied to AVE ✓ (Copy Again)" : "Copy Failed"; showBanner(d.message || ""); } catch (e) { showBanner("Copy request failed"); } return false; }
     let _lastHtml = "";
     setInterval(async () => {
       try {
-        const params = new URLSearchParams(window.location.search);
-        const sortBy = params.get("sort_by") || "total_size";
+        const sortBy = new URLSearchParams(window.location.search).get("sort_by") || "total_size";
         const res = await fetch(`/partials/live?sort_by=${encodeURIComponent(sortBy)}`);
         if (!res.ok) return;
         const html = await res.text();
         if (html === _lastHtml) return;
         _lastHtml = html;
-
         const panel = document.getElementById("live-panel");
         if (!panel) return;
-        const openFolders = new Set(
-          Array.from(panel.querySelectorAll("details.folder-row[open] .folder-title")).map(el => el.textContent)
-        );
+        const openFolders = new Set(Array.from(panel.querySelectorAll("details.folder-row[open] .folder-title")).map(el => el.textContent));
         const scrollTop = panel.querySelector(".scroll-box")?.scrollTop || 0;
-
         panel.outerHTML = html;
-
         const nextPanel = document.getElementById("live-panel");
         if (nextPanel) {
-          nextPanel.querySelectorAll("details.folder-row").forEach(det => {
-            const title = det.querySelector(".folder-title")?.textContent;
-            if (title && openFolders.has(title)) det.setAttribute("open", "");
-            else if (openFolders.size > 0) det.removeAttribute("open");
-          });
-          const sb = nextPanel.querySelector(".scroll-box");
-          if (sb) sb.scrollTop = scrollTop;
+          const scanning = nextPanel.dataset.state === "SCANNING";
+          const f = document.getElementById("scan-toggle-form"), b = document.getElementById("scan-toggle-btn");
+          if (f && b) { f.action = scanning ? "/api/scan/stop" : "/api/scan/start"; b.textContent = scanning ? "Stop Scan" : "Start Scan"; b.className = scanning ? "btn-danger" : ""; }
+          nextPanel.querySelectorAll("details.folder-row").forEach(det => { const t = det.querySelector(".folder-title")?.textContent; if (t && openFolders.has(t)) det.setAttribute("open", ""); });
+          const sb = nextPanel.querySelector(".scroll-box"); if (sb) sb.scrollTop = scrollTop;
         }
       } catch (e) {}
     }, 1200);
