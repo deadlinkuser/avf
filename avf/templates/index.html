@@ -47,7 +47,7 @@
       <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
         <button type="button" id="sb-toggle" class="btn-secondary" onclick="toggleScrollbar()">Scrollbar: Wide</button>
         <button type="button" class="btn-secondary" onclick="checkUpdates()">Check for Updates</button>
-        <a id="open-ave-btn" href="http://127.0.0.1:{{ ave_port }}" target="_blank" class="btn-link btn-secondary">Open AVE Encoder &#8599;</a>
+        <a id="open-ave-btn" href="http://127.0.0.1:{{ ave_port }}" target="ave_window" class="btn-link btn-secondary">Open AVE Encoder &#8599;</a>
         {% if auth_enabled %}<form method="post" action="/logout" style="margin:0;"><button type="submit" class="btn-secondary">Lock</button></form>{% endif %}
       </div>
     </header>

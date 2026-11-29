@@ -99,7 +99,7 @@ class LibraryScanner:
         elif sort_by == "file_count":
             rollups.sort(key=lambda r: (r.file_count, r.total_size_bytes), reverse=True)
         elif sort_by == "codec":
-            rollups.sort(key=lambda r: (r.files.codec.lower() if r.files else "zzz", -r.total_size_bytes))
+            rollups.sort(key=lambda r: (next(iter(r.files)).codec.lower() if r.files else "zzz", -r.total_size_bytes))
         else:
             rollups.sort(key=lambda r: (r.total_size_bytes, r.largest_file_bytes), reverse=True)
 
