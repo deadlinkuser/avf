@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import __version__
+from .auth import AuthManager
 from .ave_bridge import build_preset_from_ave
 from .models import ScanPreset
 from .presets import ScanPresetManager
@@ -30,8 +31,7 @@ AVE_WATCH_DIR = Path(os.environ.get("AVF_AVE_WATCH_DIR", "/ave_watch"))
 AVE_PORT = int(os.environ.get("AVE_PORT", "8488"))
 BUILD_INFO_FILE = Path("/app/BUILD_INFO")
 
-WEB_PASSWORD = os.environ.get("AVF_WEB_PASSWORD", "").strip()
-WEB_USER = os.environ.get("AVF_WEB_USER", "avf").strip() or "avf"
+auth_mgr = AuthManager(DATA_DIR / "config", "avf", os.environ.get("AVF_WEB_USER", ""), os.environ.get("AVF_WEB_PASSWORD", ""))
 
 preset_mgr = ScanPresetManager(DATA_DIR / "config")
 scanner = LibraryScanner(MEDIA_DIR)
@@ -56,7 +56,7 @@ templates.env.filters["fmt_bytes"] = _fmt_bytes
 
 @app.middleware("http")
 async def session_auth_guard(request: Request, call_next):
-    if not WEB_PASSWORD or request.url.path in {"/login", "/logout"}:
+    if not auth_mgr.is_enabled() or request.url.path in {"/login", "/logout"}:
         return await call_next(request)
     if request.session.get("avf_auth") is True:
         return await call_next(request)
@@ -83,7 +83,8 @@ def _context(request: Request, sort_by: str = "total_size", banner: str = "") ->
         "ave_watch_connected": AVE_WATCH_DIR.is_dir(),
         "copied_paths": scanner.copied_paths,
         "ave_port": AVE_PORT,
-        "auth_enabled": bool(WEB_PASSWORD),
+        "auth_enabled": auth_mgr.is_enabled(),
+        "auth_user": auth_mgr.current_username(),
         "banner": banner,
     }
 
@@ -95,7 +96,7 @@ def login_page(request: Request, err: str = ""):
 
 @app.post("/login")
 def login_submit(request: Request, username: str = Form(""), password: str = Form("")):
-    if secrets.compare_digest(username, WEB_USER) and secrets.compare_digest(password, WEB_PASSWORD):
+    if auth_mgr.verify(username, password):
         request.session["avf_auth"] = True
         return RedirectResponse(url="/", status_code=303)
     return RedirectResponse(url="/login?err=Invalid+credentials", status_code=303)
@@ -134,6 +135,13 @@ def api_check_updates():
         return JSONResponse({"ok": True, "status": "update", "message": f"Update available: {local_sha} -> {remote_sha} ({msg}). Run ./install.sh --upgrade"})
     except Exception as exc:
         return JSONResponse({"ok": False, "status": "err", "message": f"Check failed: {exc}"})
+
+@app.post("/api/auth/update")
+def api_auth_update(request: Request, current_pw: str = Form(""), new_user: str = Form("avf"), new_pw: str = Form("")):
+    ok, msg = auth_mgr.update_credentials(current_pw, new_user, new_pw)
+    if ok and auth_mgr.is_enabled():
+        request.session["avf_auth"] = True
+    return RedirectResponse(url=f"/?banner={msg}", status_code=303)
 
 @app.post("/api/scan/start")
 def api_scan_start(
