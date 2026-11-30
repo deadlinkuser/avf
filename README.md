@@ -23,6 +23,7 @@ cd ~/DEV/github-repos/avf
 ```
 
 
+### Option A — Quick Start With `git`
 ```bash
 mkdir -p ~/DEV/github-repos
 git clone https://github.com/deadlinkuser/avf.git ~/DEV/github-repos/avf
