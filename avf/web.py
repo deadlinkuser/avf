@@ -126,7 +126,7 @@ def api_check_updates():
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         remote_sha = str(data.get("sha", ""))[:7]
-        msg = str((data.get("commit") or {}).get("message", "")).splitlines()[:65]
+        msg = str((data.get("commit") or {}).get("message", "")).splitlines(); msg = (msg if msg else "")[:65]
         if not local_sha or local_sha == "unknown":
             return JSONResponse({"ok": True, "status": "unknown", "message": f"Latest GitHub commit: {remote_sha} ({msg}). Run ./install.sh --upgrade"})
         if local_sha.startswith(remote_sha) or remote_sha.startswith(local_sha):
@@ -207,7 +207,7 @@ def api_send_to_ave(request: Request, rel_path: str = Form(...), sort_by: str = 
         return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
     parts = Path(clean_rel).parts
     if len(parts) >= 3 and re.match(r"^(season|series|s)\s*\d+$|^specials$|^ova$", parts[-1], re.IGNORECASE):
-        dest = AVE_WATCH_DIR / f"partial_{parts[-2]}" / parts[-1]
+        dest = AVE_WATCH_DIR / parts[-2] / parts[-1]
         dest.parent.mkdir(parents=True, exist_ok=True)
     else:
         dest = AVE_WATCH_DIR / src.name
