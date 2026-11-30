@@ -14,6 +14,15 @@ AVF is a self-hosted, rootless-container media library scanner with a live Web G
 
 ## Quick Start
 
+### Option B — Quick Start Without `git` (`curl` + `tar`)
+```bash
+mkdir -p ~/DEV/github-repos/avf
+curl -fsSL https://://github.comavf/archive/refs/heads/main.tar.gz | tar -xz --strip-components=1 -C ~/DEV/github-repos/avf
+cd ~/DEV/github-repos/avf
+./install.sh
+```
+
+
 ```bash
 mkdir -p ~/DEV/github-repos
 git clone https://github.comavf.git ~/DEV/github-repos/avf
