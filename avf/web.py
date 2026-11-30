@@ -37,7 +37,6 @@ preset_mgr = ScanPresetManager(DATA_DIR / "config")
 scanner = LibraryScanner(MEDIA_DIR)
 
 app = FastAPI(title="AVF — Automatic Video Finder", version=__version__)
-app.add_middleware(SessionMiddleware, secret_key=secrets.token_hex(32), max_age=86400 * 7)
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -63,6 +62,9 @@ async def session_auth_guard(request: Request, call_next):
     if request.method == "POST" and request.url.path == "/login":
         return await call_next(request)
     return RedirectResponse(url="/login", status_code=303)
+
+
+app.add_middleware(SessionMiddleware, secret_key=secrets.token_hex(32), max_age=86400 * 7)
 
 
 def _context(request: Request, sort_by: str = "total_size", banner: str = "") -> dict:

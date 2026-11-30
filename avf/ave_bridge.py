@@ -27,7 +27,7 @@ def build_preset_from_ave(ave_config_dir: Path) -> Optional[ScanPreset]:
     except Exception:
         return None
 
-    active_id = cfg.get("active_preset_id", "builtin_hevc_balanced")
+    active_id = cfg.get("default_preset_id") or cfg.get("active_preset_id") or "builtin_hevc_balanced"
     min_mb = int(cfg.get("passthrough_max_mb", 150))
 
     preset_data = AVE_BUILTIN_MAP.get(active_id)

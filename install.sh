@@ -138,6 +138,10 @@ case "$ACTION" in
         fi
 
         AVE_DIR="$HOME/containers/ave"
+        if [[ -f "$HOME/.config/containers/systemd/ave.container" ]]; then
+            DETECTED_AVE="$(grep -E '^Volume=.*:/data' "$HOME/.config/containers/systemd/ave.container" | head -n1 | sed -E 's/^Volume=([^:]+):\/data.*/\1/' | sed "s|^%h|$HOME|")"
+            [[ -n "$DETECTED_AVE" && -d "$DETECTED_AVE/config" ]] && AVE_DIR="$DETECTED_AVE"
+        fi
         AVE_LINK="false"
         if [[ -d "$AVE_DIR/config" ]]; then
             echo "[AVF] Detected AVE installation at $AVE_DIR (enables 'Use Current AVE Preset' & queue copy)."
