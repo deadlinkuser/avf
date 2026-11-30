@@ -28,7 +28,7 @@ def build_preset_from_ave(ave_config_dir: Path) -> Optional[ScanPreset]:
         return None
 
     active_id = cfg.get("default_preset_id") or cfg.get("active_preset_id") or "builtin_hevc_balanced"
-    min_mb = int(cfg.get("passthrough_max_mb", 150))
+    raw_mb = cfg.get("passthrough_max_mb")
 
     preset_data = AVE_BUILTIN_MAP.get(active_id)
     if preset_data is None:
@@ -45,6 +45,7 @@ def build_preset_from_ave(ave_config_dir: Path) -> Optional[ScanPreset]:
 
     if not preset_data:
         return None
+    min_mb = int(preset_data.get("passthrough_max_mb") or raw_mb or 50)
 
     target_out_codec = str(preset_data.get("video_codec", "hevc")).lower()
     all_legacy = ["h264", "hevc", "av1", "mpeg2video", "vc1", "vp9", "mpeg4", "msmpeg4v3"]
