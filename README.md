@@ -1,5 +1,7 @@
 # AVF — Automatic Video Finder
 
+**Status:** `v1.0.0-beta` — Feature-complete public beta.
+
 AVF is a self-hosted, rootless-container media library scanner with a live Web GUI designed to pair seamlessly with **[AVE (Automatic Video Encoder)](https://github.com)**. Scan your media folders read-only to pinpoint oversized files, legacy codecs (`H.264`, `MPEG-2`, `VC-1`, `VP9`), and space-hogging folders—then sort by total folder size, largest single file, or file count.
 
 ## Key Features
