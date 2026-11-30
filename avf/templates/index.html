@@ -99,6 +99,15 @@
         <button type="submit">Save Login Settings</button>
       </form>
     </details>
+    <div class="card">
+      <h3 style="margin-top:0; font-size:1rem;">Login Security (Username &amp; Password) — {{ "Enabled (" + auth_user + ")" if auth_enabled else "Disabled (Open)" }}</h3>
+      <form method="post" action="/api/auth/update" class="row">
+        {% if auth_enabled %}<label>Current Password <input type="password" name="current_pw" required></label>{% endif %}
+        <label>Username <input type="text" name="new_user" value="{{ auth_user }}" required></label>
+        <label>New Password (leave blank to disable) <input type="password" name="new_pw" placeholder="Optional"></label>
+        <button type="submit">Save Login Settings</button>
+      </form>
+    </div>
     {% include "partials/live.html" %}
   </div>
   <script>
