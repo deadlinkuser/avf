@@ -207,7 +207,7 @@ case "$ACTION" in
         echo ""
         echo "=========================================="
         echo "  AVF is ready!                           "
-        echo "  Web GUI: http://127.0.0.1:$WEB_PORT     "
+        echo "  Web GUI: http://127.0.0.1:$WEB_PORT (use http://, not https:// — allow exception if browser uses HTTPS-Only Mode)     "
         echo "  Scanning root: $MEDIA_DIR (read-only)   "
         echo "=========================================="
         ;;
