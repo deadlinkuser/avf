@@ -37,7 +37,7 @@ Once running, open **`http://127.0.0.1:8489`** in your browser.
 ## Reporting Issues & Feedback
 
 * **GitHub:** Open a [GitHub Issue](https://github.com).
-* **No GitHub Account?** Email **`deadlinkuser@proton.me`** (or click **Email Feedback** in the Web UI) with a quick description of your setup and what happened.
+* **No GitHub Account?** Email **`deadlinkuser [at] proton [dot] me`** (or click **Email Feedback** in the Web UI) with a quick description of your setup and what happened.
 
 ## Companion Projects
 
