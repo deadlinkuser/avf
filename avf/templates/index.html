@@ -51,7 +51,7 @@
         <a id="open-ave-btn" href="http://127.0.0.1:{{ ave_port }}" class="btn-link btn-secondary">Open AVE Encoder</a>
         {% if auth_enabled %}<form method="post" action="/logout" style="margin:0;"><button type="submit" class="btn-secondary">Lock</button></form>{% endif %}
       </div>
-    </header>
+    <button type="button" onclick="const addr=['deadlinkuser','proton.me'].join('@'); window.location.href='mailto:'+addr+'?subject='+encodeURIComponent('[AVF Feedback / Bug Report]')+'&body='+encodeURIComponent('Describe what happened below:\n\n');">Email Feedback</button></header>
     <div id="live-banner" class="card" style="border-color:#0284c7; background:#0c4a6e; {{ '' if banner else 'display:none;' }}">{{ banner }}</div>
     <div class="card">
       <form id="scan-toggle-form" method="post" action="{{ '/api/scan/stop' if progress.state.value == 'SCANNING' else '/api/scan/start' }}" class="row">
