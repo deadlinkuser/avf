@@ -44,10 +44,13 @@ class AuthManager:
             return True
         data = self._read_file()
         if data is not None and data.get("pw_hash"):
-            expected_user = str(data.get("username", self.default_user))
-            salt = bytes.fromhex(str(data.get("salt", "")))
-            digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000).hex()
-            return secrets.compare_digest(username, expected_user) and secrets.compare_digest(digest, str(data["pw_hash"]))
+            try:
+                expected_user = str(data.get("username", self.default_user))
+                salt = bytes.fromhex(str(data.get("salt", "")))
+                digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 200_000).hex()
+                return secrets.compare_digest(username, expected_user) and secrets.compare_digest(digest, str(data["pw_hash"]))
+            except (ValueError, TypeError):
+                return False
         return secrets.compare_digest(username, self.env_user) and secrets.compare_digest(password, self.env_pass)
 
     def update_credentials(self, current_pw: str, new_user: str, new_pw: str) -> tuple[bool, str]:
@@ -65,5 +68,6 @@ class AuthManager:
             payload = {"username": clean_user, "salt": salt.hex(), "pw_hash": digest}
             msg = f"Login credentials updated for user '{clean_user}'."
         tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        os.chmod(tmp, 0o600)
         os.replace(str(tmp), str(self.auth_file))
         return True, msg

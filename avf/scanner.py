@@ -109,7 +109,7 @@ class LibraryScanner:
         scan_root = (self.media_root / subfolder).resolve() if subfolder else self.media_root.resolve()
         media_root_resolved = self.media_root.resolve()
 
-        if not str(scan_root).startswith(str(media_root_resolved)) or not scan_root.is_dir():
+        if not scan_root.is_relative_to(media_root_resolved) or not scan_root.is_dir():
             with self._lock:
                 self.progress.state = ScanState.IDLE
                 self.progress.error_message = f"Folder not found: {subfolder}"
@@ -207,9 +207,6 @@ class LibraryScanner:
             codec = str(streams[0].get("codec_name", "unknown"))
             height = int(streams[0].get("height", 0) or 0)
             duration = float((data.get("format") or {}).get("duration", 0.0) or 0.0)
-            return codec, height, duration
-        except Exception:
-            return None
             return codec, height, duration
         except Exception:
             return None

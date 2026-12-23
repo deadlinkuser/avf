@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import json
 import threading
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -64,7 +65,7 @@ async def session_auth_guard(request: Request, call_next):
     return RedirectResponse(url="/login", status_code=303)
 
 
-app.add_middleware(SessionMiddleware, secret_key=secrets.token_hex(32), max_age=86400 * 7)
+app.add_middleware(SessionMiddleware, secret_key=secrets.token_hex(32), max_age=86400 * 7, same_site="strict")
 
 
 def _context(request: Request, sort_by: str = "total_size", banner: str = "") -> dict:
@@ -129,7 +130,7 @@ def api_check_updates():
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         remote_sha = str(data.get("sha", ""))[:7]
-        msg = str((data.get("commit") or {}).get("message", "")).splitlines(); msg = (msg if msg else "")[:65]
+        lines = str((data.get("commit") or {}).get("message", "")).splitlines(); msg = (lines[0] if lines else "")[:65]
         if not local_sha or local_sha == "unknown":
             return JSONResponse({"ok": True, "status": "unknown", "message": f"Latest GitHub commit: {remote_sha} ({msg}). Run ./install.sh --upgrade"})
         if local_sha.startswith(remote_sha) or remote_sha.startswith(local_sha):
@@ -138,12 +139,17 @@ def api_check_updates():
     except Exception as exc:
         return JSONResponse({"ok": False, "status": "err", "message": f"Check failed: {exc}"})
 
+@app.post("/api/upgrade")
+def api_trigger_upgrade():
+    (DATA_DIR / ".upgrade_requested").write_text("1\n", encoding="utf-8")
+    return JSONResponse({"ok": True, "message": "AVF upgrade started! Backups saved automatically. Refresh in ~20 seconds."})
+
 @app.post("/api/auth/update")
 def api_auth_update(request: Request, current_pw: str = Form(""), new_user: str = Form("avf"), new_pw: str = Form("")):
     ok, msg = auth_mgr.update_credentials(current_pw, new_user, new_pw)
     if ok and auth_mgr.is_enabled():
         request.session["avf_auth"] = True
-    return RedirectResponse(url=f"/?banner={msg}", status_code=303)
+    return RedirectResponse(url=f"/?banner={urllib.parse.quote_plus(msg)}", status_code=303)
 
 @app.post("/api/scan/start")
 def api_scan_start(
@@ -154,7 +160,7 @@ def api_scan_start(
 ):
     preset = build_preset_from_ave(AVE_CONFIG_DIR) if preset_id == "ave_active_mirror" else None
     if preset is None:
-        preset = preset_mgr.get(preset_id) or preset_mgr.all_presets()
+        preset = preset_mgr.get(preset_id) or preset_mgr.all_presets()[0]
     b, s = subfolder.strip().strip("/"), subpath.strip().strip("/")
     target = f"{b}/{s}" if (b and s) else (b or s)
     scanner.start_scan(subfolder=target, preset=preset)
@@ -209,19 +215,21 @@ def api_send_to_ave(request: Request, rel_path: str = Form(...), sort_by: str = 
     wants_json = "application/json" in request.headers.get("accept", "")
     if not AVE_WATCH_DIR.is_dir():
         msg = "AVE watch folder not mounted"
-        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
+        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={urllib.parse.quote_plus(msg)}", status_code=303)
     clean_rel = rel_path.strip().strip("/")
     src = (MEDIA_DIR / clean_rel).resolve()
-    if not str(src).startswith(str(MEDIA_DIR.resolve())) or not src.exists():
+    if not src.is_relative_to(MEDIA_DIR.resolve()) or not src.exists():
         msg = f"Source path not found: {clean_rel}"
-        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
+        return JSONResponse({"ok": False, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={urllib.parse.quote_plus(msg)}", status_code=303)
     parts = Path(clean_rel).parts
     if len(parts) >= 3 and re.match(r"^(season|series|s)\s*\d+$|^specials$|^ova$", parts[-1], re.IGNORECASE):
         dest = AVE_WATCH_DIR / parts[-2] / parts[-1]
         dest.parent.mkdir(parents=True, exist_ok=True)
     else:
         dest = AVE_WATCH_DIR / src.name
-    scanner.copied_paths.add(clean_rel)
+    with scanner._lock:
+        already_queued = clean_rel in scanner.copied_paths
+        scanner.copied_paths.add(clean_rel)
     def _bg_copy() -> None:
         if shutil.which("ionice"):
             if src.is_dir():
@@ -232,6 +240,7 @@ def api_send_to_ave(request: Request, rel_path: str = Form(...), sort_by: str = 
             subprocess.run(cmd, check=False)
         else:
             shutil.copytree(src, dest, dirs_exist_ok=True) if src.is_dir() else shutil.copy2(src, dest)
-    threading.Thread(target=_bg_copy, daemon=True).start()
+    if not already_queued:
+        threading.Thread(target=_bg_copy, daemon=True).start()
     msg = f"Copying {dest.relative_to(AVE_WATCH_DIR)} to AVE in background (idle I/O)"
-    return JSONResponse({"ok": True, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={msg}", status_code=303)
+    return JSONResponse({"ok": True, "message": msg}) if wants_json else RedirectResponse(url=f"/?sort_by={sort_by}&banner={urllib.parse.quote_plus(msg)}", status_code=303)

@@ -70,7 +70,8 @@ case "$ACTION" in
             systemctl --user stop avf.service 2>/dev/null || true
             systemctl --user disable avf.service 2>/dev/null || true
             rm -f "$QUADLET_FILE"
-            systemctl --user daemon-reload 2>/dev/null || true
+            systemctl --user daemon-reload
+            systemctl --user enable --now avf-upgrade.path 2>/dev/null || true 2>/dev/null || true
         fi
         "$RUNTIME" stop avf >/dev/null 2>&1 || true
         "$RUNTIME" rm avf >/dev/null 2>&1 || true

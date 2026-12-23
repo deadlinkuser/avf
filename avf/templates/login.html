@@ -10,7 +10,7 @@
     h2 { margin-top: 0; color: #38bdf8; }
     label { display: block; margin-top: 0.9rem; font-size: 0.9rem; color: #94a3b8; }
     input { width: 100%; padding: 0.55rem; margin-top: 0.3rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; box-sizing: border-box; }
-    button { width: 100%; margin-top: 1.2rem; padding: 0.65rem; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    button { width: 100%; margin-top: 1.2rem; min-height: 44px; padding: 0.65rem; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; }
     .err { color: #f87171; font-size: 0.85rem; margin-top: 0.5rem; }
   </style>
 </head>
@@ -18,8 +18,8 @@
   <form class="box" method="post" action="/login">
     <h2>AVF Sign In</h2>
     {% if err %}<div class="err">{{ err }}</div>{% endif %}
-    <label>Username <input type="text" name="username" required autofocus></label>
-    <label>Password <input type="password" name="password" required></label>
+    <label>Username <input type="text" name="username" required autocomplete="username" autofocus></label>
+    <label>Password <input type="password" name="password" required autocomplete="current-password"></label>
     <button type="submit">Sign In</button>
   </form>
 </body>
