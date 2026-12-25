@@ -2,10 +2,21 @@
 # [NOTE] Interactive lifecycle manager for AVF (--install, --upgrade, --backup, --uninstall).
 
 set -euo pipefail
+# [NOTE] Keep ~/avf-install.sh synced with latest main during --upgrade
+if [[ "${1:-}" == "--upgrade" && -z "${AVF_SELF_SYNCED:-}" ]]; then
+  RAW_URL="https://raw.githubusercontent.com/deadlinkuser/avf/main/avf-install.sh"
+  if curl -fsSL "$RAW_URL" -o "$HOME/avf-install.sh.tmp" 2>/dev/null && grep -q "set -euo pipefail" "$HOME/avf-install.sh.tmp"; then
+    mv "$HOME/avf-install.sh.tmp" "$HOME/avf-install.sh" && chmod +x "$HOME/avf-install.sh"
+    export AVF_SELF_SYNCED=1
+    exec "$HOME/avf-install.sh" "$@"
+  fi
+  rm -f "$HOME/avf-install.sh.tmp"
+fi
 
 ACTION="${1:---install}"
 DATA_DIR="${AVF_DATA_DIR:-$HOME/containers/avf}"
 BACKUP_DIR="${AVF_BACKUP_DIR:-$HOME/backups/avf}"
+IMAGE="${AVF_IMAGE:-ghcr.io/deadlinkuser/avf:latest}"
 QUADLET_FILE="$HOME/.config/containers/systemd/avf.container"
 JF_QUADLET="$HOME/.config/containers/systemd/jellyfin.container"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE}")" && pwd)"
@@ -83,15 +94,24 @@ case "$ACTION" in
     --upgrade)
         RUNTIME="$(detect_runtime)"
         backup_config
-        if [[ -d "$SCRIPT_DIR/.git" ]]; then
-            git -C "$SCRIPT_DIR" pull --ff-only || true
+        echo "[AVF] Pulling latest pre-built image ($IMAGE)..."
+        if ! "$RUNTIME" pull "$IMAGE"; then
+            if [[ -f "$SCRIPT_DIR/Containerfile" ]]; then
+                echo "[AVF] Pull unavailable — building locally from $SCRIPT_DIR/Containerfile..."
+                IMAGE="localhost/avf:latest"
+                "$RUNTIME" build -t "$IMAGE" -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR"
+            else
+                echo "[ERROR] Could not pull $IMAGE and no local Containerfile found."
+                exit 1
+            fi
         fi
-        "$RUNTIME" build -t localhost/avf:latest -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR"
         if [[ -f "$QUADLET_FILE" ]]; then
+            sed -i "s|^Image=.*|Image=$IMAGE|" "$QUADLET_FILE"
+            systemctl --user daemon-reload
             systemctl --user restart avf.service
-            echo "[AVF] Restarted avf.service."
+            echo "[AVF] Upgraded and restarted avf.service ($IMAGE)."
         else
-            echo "[AVF] Image rebuilt. Re-run ./install.sh to recreate container."
+            echo "[AVF] Image updated. Re-run ./avf-install.sh to recreate container."
         fi
         exit 0
         ;;
@@ -149,8 +169,12 @@ case "$ACTION" in
             AVE_LINK="true"
         fi
 
-        echo "[AVF] Building container image..."
-        "$RUNTIME" build -t localhost/avf:latest -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR"
+        echo "[AVF] Pulling pre-built container image ($IMAGE)..."
+        if ! "$RUNTIME" pull "$IMAGE"; then
+            echo "[AVF] Pull unavailable — building locally..."
+            IMAGE="localhost/avf:latest"
+            "$RUNTIME" build -t "$IMAGE" -f "$SCRIPT_DIR/Containerfile" "$SCRIPT_DIR"
+        fi
 
         "$RUNTIME" stop avf >/dev/null 2>&1 || true
         "$RUNTIME" rm avf >/dev/null 2>&1 || true
@@ -164,7 +188,7 @@ case "$ACTION" in
                 echo "After=network-online.target"
                 echo ""
                 echo "[Container]"
-                echo "Image=localhost/avf:latest"
+                echo "Image=$IMAGE"
                 echo "ContainerName=avf"
                 echo "Network=pasta:--dns-forward,1.1.1.1"
                 echo "PublishPort=$BIND_IP:$WEB_PORT:8489"
@@ -206,7 +230,7 @@ case "$ACTION" in
                 [[ -d "$AVE_DIR/watch" ]] && RUN_ARGS+=(-v "$AVE_DIR/watch:/ave_watch")
             fi
             [[ -n "$WEB_PASS" ]] && RUN_ARGS+=(-e "AVF_WEB_USER=$WEB_USER" -e "AVF_WEB_PASSWORD=$WEB_PASS")
-            "$RUNTIME" run "${RUN_ARGS[@]}" localhost/avf:latest >/dev/null
+            "$RUNTIME" run "${RUN_ARGS[@]}" "$IMAGE" >/dev/null
         fi
 
         echo ""
