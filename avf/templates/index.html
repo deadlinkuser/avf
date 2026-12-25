@@ -73,7 +73,7 @@
         <button id="scan-toggle-btn" type="submit" class="{{ 'btn-danger' if progress.state.value == 'SCANNING' else '' }}">{{ 'Stop Scan' if progress.state.value == 'SCANNING' else 'Start Scan' }}</button>
       </form>
       <div style="display:flex; gap:0.5rem; margin-top:0.75rem; flex-wrap:wrap;">
-        <form method="post" action="/api/scan/clear" style="margin:0;"><input type="hidden" name="sort_by" value="{{ sort_by }}"><button type="submit" class="btn-secondary">Clear / Reset Results</button></form>
+        <form method="post" action="/api/scan/clear" style="margin:0;" onsubmit="event.preventDefault(); openGuard('Clear Scan Results?', 'This clears all current scan results from the dashboard.', 'Yes, clear all scan results', this);"><input type="hidden" name="sort_by" value="{{ sort_by }}"><button type="submit" class="btn-secondary">Clear / Reset Results</button></form>
       </div>
     </div>
     {% include "partials/live.html" %}
@@ -253,7 +253,7 @@ async function openSuiteApp(ev, key) {
         <button type="submit" style="margin-top:0.9rem;">Save Scan Preset</button>
       </form>
       {% set custom_list = presets | selectattr("is_builtin", "equalto", false) | list %}
-      {% if custom_list %}<div style="margin-top:1rem; border-top:1px solid #334155; padding-top:0.75rem;"><strong style="font-size:0.9rem;">Saved Custom Presets:</strong>{% for cp in custom_list %}<form method="post" action="/api/presets/delete" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;"><span>{{ cp.name }} ({{ cp.min_size_mb }} MB+)</span><input type="hidden" name="preset_id" value="{{ cp.id }}"><button type="submit" class="btn-danger" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button></form>{% endfor %}</div>{% endif %}
+      {% if custom_list %}<div style="margin-top:1rem; border-top:1px solid #334155; padding-top:0.75rem;"><strong style="font-size:0.9rem;">Saved Custom Presets:</strong>{% for cp in custom_list %}<form method="post" action="/api/presets/delete" onsubmit="event.preventDefault(); openGuard('Delete Custom Preset?', 'Permanently delete this custom scan preset?', 'Yes, delete custom preset', this);" style="display:flex; justify-content:space-between; align-items:center; margin-top:0.4rem;"><span>{{ cp.name }} ({{ cp.min_size_mb }} MB+)</span><input type="hidden" name="preset_id" value="{{ cp.id }}"><button type="submit" class="btn-danger" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button></form>{% endfor %}</div>{% endif %}
     
 </dialog>
 <dialog id="avfUpdModal" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:12px;padding:1.25rem;max-width:440px;width:92%">
@@ -264,5 +264,33 @@ async function openSuiteApp(ev, key) {
     <button type="button" id="avfUpdNowBtn" style="display:none">Upgrade Now</button>
   </div>
 </dialog>
+
+<dialog id="guardModal" style="max-width:500px; width:92%; background:#1e293b; color:#f8fafc; border:1px solid #475569; border-radius:10px; padding:1.25rem;">
+  <h3 id="guardTitle" style="margin-top:0;">Confirm Action</h3>
+  <p id="guardDesc" style="color:#cbd5e1;"></p>
+  <label style="display:flex; align-items:center; gap:0.65rem; min-height:44px; padding:0.5rem; border:1px solid #475569; border-radius:6px; margin:0.75rem 0; cursor:pointer;">
+    <input type="checkbox" id="guardCb" style="width:22px; height:22px;" onchange="document.getElementById('guardGo').disabled=!this.checked">
+    <span id="guardLbl">I understand and want to continue</span>
+  </label>
+  <div style="display:flex; justify-content:flex-end; gap:0.6rem;">
+    <button type="button" id="guardCancel" onclick="document.getElementById('guardModal').close()">Cancel</button>
+    <button type="button" id="guardGo" class="btn-danger" disabled>Confirm</button>
+  </div>
+</dialog>
+<script>
+let _gForm = null;
+function openGuard(title, desc, label, formEl) {
+  _gForm = formEl;
+  document.getElementById('guardTitle').textContent = title;
+  document.getElementById('guardDesc').textContent = desc;
+  document.getElementById('guardLbl').textContent = label;
+  const cb = document.getElementById('guardCb'), go = document.getElementById('guardGo');
+  cb.checked = false; go.disabled = true;
+  go.onclick = () => { document.getElementById('guardModal').close(); if (_gForm) _gForm.submit(); };
+  document.getElementById('guardModal').showModal();
+  document.getElementById('guardCancel').focus();
+}
+</script>
+
 </body>
 </html>
